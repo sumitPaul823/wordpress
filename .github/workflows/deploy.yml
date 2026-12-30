@@ -1,0 +1,50 @@
+name: Forma theme
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: find forma-classic -name '*.php' -type f -print0 | xargs -0 -r -n1 php -l
+  deploy:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency: forma-deploy
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Sync only the Forma theme
+        env:
+          HOST: ${{ secrets.SSH_HOST }}
+          PORT: ${{ secrets.SSH_PORT }}
+          USERNAME: ${{ secrets.SSH_USER }}
+          DEST: ${{ secrets.THEME_PATH }}
+          KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KNOWN: ${{ secrets.SSH_KNOWN_HOSTS }}
+          MODE: ${{ vars.DEPLOY_MODE }}
+        shell: bash
+        run: |
+          set -eu
+          [[ "$DEST" =~ ^/[-a-zA-Z0-9_./]+/wp-content/themes/forma-classic/?$ && "$DEST" != *..* ]]
+          [[ "$PORT" =~ ^[0-9]+$ && "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$USERNAME" =~ ^[a-zA-Z0-9_][-a-zA-Z0-9_]*$ ]]
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/forma
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          args=(--dry-run)
+          if [[ "$MODE" == live ]]; then args=(); fi
+          rsync -rltiv "${args[@]}" --exclude='.*' --exclude=wp-config.php \
+            -e "ssh -i ~/.ssh/forma -o BatchMode=yes -o StrictHostKeyChecking=yes -p $PORT" \
+            forma-classic/ "$USERNAME@$HOST:${DEST%/}/"
