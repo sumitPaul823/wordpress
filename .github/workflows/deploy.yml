@@ -1,50 +1,49 @@
-name: Forma theme
+name: Deploy WordPress
+
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
-permissions:
-  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
-  validate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: find forma-classic -name '*.php' -type f -print0 | xargs -0 -r -n1 php -l
   deploy:
-    needs: validate
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    concurrency: forma-deploy
-    environment: production
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Sync only the Forma theme
+
+      - name: Deploy whole WordPress
+        shell: bash
         env:
           HOST: ${{ secrets.SSH_HOST }}
           PORT: ${{ secrets.SSH_PORT }}
           USERNAME: ${{ secrets.SSH_USER }}
-          DEST: ${{ secrets.THEME_PATH }}
+          DEST: ${{ secrets.DEPLOY_PATH }}
           KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           KNOWN: ${{ secrets.SSH_KNOWN_HOSTS }}
-          MODE: ${{ vars.DEPLOY_MODE }}
-        shell: bash
         run: |
           set -eu
-          [[ "$DEST" =~ ^/[-a-zA-Z0-9_./]+/wp-content/themes/forma-classic/?$ && "$DEST" != *..* ]]
-          [[ "$PORT" =~ ^[0-9]+$ && "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$USERNAME" =~ ^[a-zA-Z0-9_][-a-zA-Z0-9_]*$ ]]
+
+          # Safety: only deploy into public_html/projects/<group>/<project>/
+          [[ "$DEST" =~ ^/home1/eyeglass/public_html/projects/[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+/$ ]] || { echo "DEPLOY_PATH must be /home1/eyeglass/public_html/projects/<group>/<project>/"; exit 1; }
+          [[ "$PORT" =~ ^[0-9]+$ ]] || { echo "Bad SSH_PORT"; exit 1; }
+
           umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/forma
-          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
-          args=(--dry-run)
-          if [[ "$MODE" == live ]]; then args=(); fi
-          rsync -rltiv "${args[@]}" --exclude='.*' --exclude=wp-config.php \
-            -e "ssh -i ~/.ssh/forma -o BatchMode=yes -o StrictHostKeyChecking=yes -p $PORT" \
-            forma-classic/ "$USERNAME@$HOST:${DEST%/}/"
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$KEY" > "$HOME/.ssh/id_deploy"
+          printf '%s\n' "$KNOWN" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/id_deploy"
+
+          # No --delete: nothing on the server gets removed
+          rsync -rltvz --omit-dir-times --no-perms \
+            --exclude='.git' --exclude='.git*' --exclude='.github' \
+            --exclude='node_modules' --exclude='.env' --exclude='*.log' \
+            --exclude='wp-config.php' --exclude='.htaccess' \
+            --exclude='wp-content/uploads/' \
+            --exclude='wp-content/cache/' --exclude='wp-content/upgrade/' \
+            --exclude='README.md' \
+            -e "ssh -p $PORT -i $HOME/.ssh/id_deploy -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes" \
+            ./ "$USERNAME@$HOST:$DEST"
