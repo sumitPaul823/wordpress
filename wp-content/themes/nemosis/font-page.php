@@ -1,4 +1,4 @@
-<?php 
+<?php get_header();?>
 <button type="button" commandfor="confirm-delete" command="show-modal">
   Delete
 </button>
@@ -29,4 +29,4 @@
   button { padding: .5rem 1rem; cursor: pointer; }
   .danger { background: #c62828; color: #fff; border: 0; border-radius: 4px; }
 </style>
-?>
+<?php get_footer();?>
