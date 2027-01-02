@@ -24,7 +24,7 @@ get_header();
   <h2 id="confirm-title">Delete this item?</h2>
   <p>This can't be undone.</p>
 
-  <form method="post" action="/items/123/delete">
+  <form method="post" action="">
     <button type="button" commandfor="confirm-delete" command="close" autofocus>
       Cancel
     </button>
