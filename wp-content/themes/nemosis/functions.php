@@ -49,3 +49,13 @@ add_action( 'customize_register', 'forma_classic_customize' );
 function forma_classic_value( $key ) {
     return get_theme_mod( 'forma_' . $key, forma_classic_defaults()[ $key ] );
 }
+function ds_register_student() {
+  register_post_type('student', [
+    'labels'       => ['name' => 'Students', 'singular_name' => 'Student'],
+    'public'       => true,
+    'menu_icon'    => 'dashicons-groups',
+    'supports'     => ['title', 'editor', 'thumbnail'],
+    'show_in_rest' => true,
+  ]);
+}
+add_action('init', 'ds_register_student');

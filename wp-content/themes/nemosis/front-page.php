@@ -19,7 +19,9 @@ get_header();
     <button type="button" commandfor="confirm-delete" command="show-modal">
   Delete
 </button>
-
+<?php $q = new WP_Query(['post_type' => 'student', 'posts_per_page' => 10]);
+while ($q->have_posts()) { $q->the_post(); the_title(); }
+wp_reset_postdata();?>
 <dialog id="confirm-delete" aria-labelledby="confirm-title">
   <h2 id="confirm-title">Delete this item?</h2>
   <p>This can't be undone.</p>
