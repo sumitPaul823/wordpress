@@ -4,7 +4,7 @@ get_header();
 
 
 <div class="container">
-    <?php  get_field( 'field_zdeym9g'); ?>
+    <?php echo  get_field( 'field_zdeym9g'); ?>
 </div>
 
 
